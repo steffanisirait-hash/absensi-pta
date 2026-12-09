@@ -401,7 +401,22 @@ input.txt:focus{outline:none;border-color:var(--navy)}
 <div class="toast" id="toast"></div>
 <canvas id="cv" class="hide"></canvas>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+/* =====================================================
+   FIREBASE — tempel konfigurasi dari Firebase Console di sini
+   (Project settings > Your apps > Web app > firebaseConfig)
+   ===================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyA7gCMxPO11fIQqAZQV3UwmQFJtK8BSyC4',
+  authDomain: 'absensi-pta.firebaseapp.com',
+  projectId: 'absensi-pta',
+  storageBucket: 'absensi-pta.firebasestorage.app',
+  messagingSenderId: '496195337962',
+  appId: '1:496195337962:web:310b3dc7db87482949e193'
+};
+
 /* =====================================================
    PENGATURAN — ubah bagian ini saja
    ===================================================== */
@@ -475,7 +490,12 @@ const store = {
     try { this.emp = JSON.parse(localStorage.getItem(LS_EMP) || '{}') || {}; } catch (e) { this.emp = {}; }
     this.ready = (async () => {
       try {
-        if (window.claude && typeof window.claude.use === 'function') {
+        if (window.firebase && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId) {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          const d = firebase.firestore();
+          await d.collection('employees').limit(1).get();   // tes koneksi
+          this.db = d; this.mode = 'db';
+        } else if (window.claude && typeof window.claude.use === 'function') {
           const d = await window.claude.use('db');
           if (d) { this.db = d; this.mode = 'db'; }
         }
@@ -640,7 +660,11 @@ async function openCam() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail('Kamera tidak tersedia di browser ini.'); return; }
   try {
     stopCam();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 } }, audio: false });
+    try { // paksa zoom ke posisi paling lebar bila HP mendukung
+      const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+      if (cap.zoom && typeof cap.zoom.min === 'number') await tr.applyConstraints({ advanced: [{ zoom: cap.zoom.min }] });
+    } catch (e) { console.warn('zoom', e); }
     const v = $('vid'); v.srcObject = stream;
     try { await v.play(); } catch (e) {}
     showFrame('live');
